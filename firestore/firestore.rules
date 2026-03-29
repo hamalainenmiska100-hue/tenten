@@ -1,0 +1,39 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
+    function inMembers(members) { return signedIn() && request.auth.uid in members; }
+
+    match /users/{uid} {
+      allow read: if signedIn();
+      allow create, update: if isOwner(uid);
+      allow delete: if false;
+    }
+
+    match /friendships/{docId} {
+      allow create: if signedIn() && request.auth.uid in request.resource.data.members
+                    && request.resource.data.members.size() == 2;
+      allow read, update: if inMembers(resource.data.members);
+      allow delete: if false;
+    }
+
+    match /pings/{pingId} {
+      allow create: if signedIn() && request.auth.uid == request.resource.data.from;
+      allow read, update: if signedIn() && request.auth.uid in [resource.data.from, resource.data.to];
+      allow delete: if false;
+    }
+
+    match /voiceSessions/{sessionId} {
+      allow create: if signedIn() && request.auth.uid == request.resource.data.from;
+      allow read, update: if signedIn() && request.auth.uid in [resource.data.from, resource.data.to];
+      allow delete: if false;
+    }
+
+    match /inviteLinks/{token} {
+      allow create: if signedIn() && request.auth.uid == request.resource.data.createdBy;
+      allow read: if signedIn();
+      allow update, delete: if false;
+    }
+  }
+}
